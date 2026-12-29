@@ -1,4 +1,4 @@
-# lametric
+# LaMetric
 This GitHub repository contains all JSON files and scripts to keep my apps running on LaMetric©.
 
 # Privacy Policy
