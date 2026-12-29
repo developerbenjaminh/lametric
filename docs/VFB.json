@@ -1,24 +1,24 @@
 {
-    "frames": [
-        {
-            "text": "SCF 2:1 VfB",
-            "icon": 25824
-        },
-        {
-            "text": "VfB vs. FCA - 09/01 15:30",
-            "icon": 25824
-        },
-        {
-            "text": "Platz 13 - 17 Pkt",
-            "icon": 25824
-        },
-        {
-            "text": "5 / 2 / 7",
-            "icon": null
-        },
-        {
-            "text": "22:25 -3",
-            "icon": 44710
-        }
-    ]
+  "frames": [
+    {
+      "text": "SCF 2:1 VfB",
+      "icon": 25824
+    },
+    {
+      "text": "VfB vs. FCA - 09/01 15:30",
+      "icon": 25824
+    },
+    {
+      "text": "Platz 13 - 17 Pkt",
+      "icon": 25824
+    },
+    {
+      "text": "5 / 2 / 7",
+      "icon": null
+    },
+    {
+      "text": "22:25 -3",
+      "icon": 44710
+    }
+  ]
 }
