@@ -54,18 +54,40 @@ def teams():
         out.append(frame(f"{TEAMS.get(name, name)} {r['points']}", icon))
     return out
 
+# Kalendertag -> Icon (aus dem Kurzbefehl)
+DAY_ICONS = dict(enumerate(
+    [11543, *range(11544, 11550), 11572, *range(11550, 11559), 11542, *range(11559, 11572)], 1))
+# GP-Name -> Flaggen-Icon
+FLAGS = {"Bahrain": 47820, "Saudi Arabian": 15772, "Australian": 18186, "Azerbaijan": 10071,
+         "Miami": 411, "Monaco": 33769, "Spanish": 579, "Canadian": 2051, "Austrian": 2954,
+         "British": 307, "Hungarian": 4918, "Belgian": 21553, "Dutch": 4813, "Italian": 2985,
+         "Singapore": 15723, "Japanese": 442, "Qatar": 18017, "United States": 411,
+         "Mexico City": 772, "Brazilian": 6837, "Las Vegas": 411, "Abu Dhabi": 47734,
+         "Emilia Romagna": 2985, "Chinese": 1361, "Barcelona-Catalunya": 6832}
+# abweichende Namen der API
+GP_ALIASES = {"São Paulo": "Brazilian", "Barcelona": "Barcelona-Catalunya"}
+MONTHS = "JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC".split()
+
+def race_start(r):
+    return dt.datetime.fromisoformat(f"{r['date']}T{r.get('time', '23:59:59Z')}".replace("Z", "+00:00"))
+
 def next_race():
-    today = dt.datetime.now(TZ).date()
-    for season in (today.year, today.year + 1):
-        for r in get(f"{F1}/{season}.json?limit=100")["MRData"]["RaceTable"]["Races"]:
-            day = dt.date.fromisoformat(r["date"])
-            if day >= today:
-                if (day - today).days > 45:
-                    return None  # lange Pause: "FEB Testing" bleibt stehen
-                name = r["raceName"].replace(" Grand Prix", " GP")
-                return [frame("Next Race", 16131), frame(day.strftime("%d.%m."), 11564),
-                        frame(name, 47820)]
-    return None
+    now = dt.datetime.now(TZ)
+    month, day_icon, name, flag = "TBD", 16131, "TBD", 16131
+    for season in (now.year, now.year + 1):
+        races = get(f"{F1}/{season}.json?limit=100")["MRData"]["RaceTable"]["Races"]
+        upcoming = sorted((r for r in races if r.get("date") and race_start(r) > now), key=race_start)
+        if not upcoming:
+            continue
+        r = upcoming[0]
+        day = race_start(r).astimezone(TZ)
+        month, day_icon = MONTHS[day.month - 1], DAY_ICONS[day.day]
+        gp = r.get("raceName", "").replace(" Grand Prix", "").strip()
+        if gp:
+            gp = GP_ALIASES.get(gp, gp)
+            name, flag = f"{gp} GP", FLAGS.get(gp, 16131)
+        break
+    return [frame("Next Race", 16131), frame(month, day_icon), frame(name, flag)]
 
 def short(team):
     for word, code in CLUBS.items():
