@@ -1,8 +1,9 @@
-import datetime as dt, json, os, sys, urllib.request
+import datetime as dt, json, os, re, sys, urllib.request
 from zoneinfo import ZoneInfo
 
 F1 = "https://api.jolpi.ca/ergast/f1"
 LIGA = "https://api.openligadb.de"
+F1_ICS = "https://files-f1.motorsportcalendars.com/f1-calendar_sprint_gp.ics"
 TZ = ZoneInfo("Europe/Berlin")
 
 # Kürzel: Suchwort im Vereinsnamen -> Anzeige
@@ -63,30 +64,58 @@ FLAGS = {"Bahrain": 47820, "Saudi Arabian": 15772, "Australian": 18186, "Azerbai
          "British": 307, "Hungarian": 4918, "Belgian": 21553, "Dutch": 4813, "Italian": 2985,
          "Singapore": 15723, "Japanese": 442, "Qatar": 18017, "United States": 411,
          "Mexico City": 772, "Brazilian": 6837, "Las Vegas": 411, "Abu Dhabi": 47734,
-         "Emilia Romagna": 2985, "Chinese": 1361, "Barcelona-Catalunya": 6832}
+         "Emilia Romagna": 2985, "Chinese": 1361, "Barcelona-Catalunya": 6832,
+         "Portuguese": 9580, "Turkish": 22289}
 # abweichende Namen der API
-GP_ALIASES = {"São Paulo": "Brazilian", "Barcelona": "Barcelona-Catalunya"}
+GP_ALIASES = {"São Paulo": "Brazilian", "Madrid": "Spanish", "Portugal": "Portuguese", "Turkey": "Turkish",
+              "Barcelona": "Barcelona-Catalunya"}
 MONTHS = "JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC".split()
 
-def race_start(r):
-    return dt.datetime.fromisoformat(f"{r['date']}T{r.get('time', '23:59:59Z')}".replace("Z", "+00:00"))
+def get_text(url):
+    req = urllib.request.Request(url, headers={"User-Agent": "dashboard-updater"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return r.read().decode("utf-8-sig")
+
+def ics_time(params, value):
+    if len(value) == 8:  # Termin ohne Uhrzeit
+        return dt.datetime.strptime(value, "%Y%m%d").replace(hour=23, minute=59, tzinfo=TZ)
+    t = dt.datetime.strptime(value.rstrip("Z"), "%Y%m%dT%H%M%S")
+    if value.endswith("Z"):
+        return t.replace(tzinfo=dt.timezone.utc)
+    zone = re.search(r"TZID=([^;:]+)", params)
+    return t.replace(tzinfo=ZoneInfo(zone.group(1).strip('"')) if zone else TZ)
+
+def races():
+    """Alle Rennen aus dem Kalender als (Start, GP-Name)."""
+    text = re.sub(r"\r?\n[ \t]", "", get_text(F1_ICS))  # umgebrochene Zeilen verbinden
+    found = []
+    for block in re.findall(r"BEGIN:VEVENT(.*?)END:VEVENT", text, re.S):
+        block = re.sub(r"BEGIN:VALARM.*?END:VALARM", "", block, flags=re.S)
+        title = re.search(r"^SUMMARY[^:\r\n]*:(.*?)\r?$", block, re.M)
+        start = re.search(r"^DTSTART([^:\r\n]*):([0-9TZ]+)", block, re.M)
+        if not title or not start or "STATUS:CANCELLED" in block:
+            continue
+        title = title.group(1).replace("\\", "")
+        if not title.startswith("F1: Grand Prix"):
+            continue
+        gp = re.search(r"\((.*?)\)", title)
+        gp = gp.group(1).replace(" Grand Prix", "").strip() if gp else ""
+        found.append((ics_time(*start.groups()), gp))
+    if not found:
+        raise ValueError("Keine Rennen im Kalender gefunden (Format geändert?)")
+    return sorted(found)
 
 def next_race():
     now = dt.datetime.now(TZ)
     month, day_icon, name, flag = "TBD", 16131, "TBD", 16131
-    for season in (now.year, now.year + 1):
-        races = get(f"{F1}/{season}.json?limit=100")["MRData"]["RaceTable"]["Races"]
-        upcoming = sorted((r for r in races if r.get("date") and race_start(r) > now), key=race_start)
-        if not upcoming:
-            continue
-        r = upcoming[0]
-        day = race_start(r).astimezone(TZ)
+    upcoming = [x for x in races() if x[0] > now]
+    if upcoming:
+        start, gp = upcoming[0]
+        day = start.astimezone(TZ)
         month, day_icon = MONTHS[day.month - 1], DAY_ICONS[day.day]
-        gp = r.get("raceName", "").replace(" Grand Prix", "").strip()
-        if gp:
+        if gp and gp != "TBD":
             gp = GP_ALIASES.get(gp, gp)
             name, flag = f"{gp} GP", FLAGS.get(gp, 16131)
-        break
     return [frame("Next Race", 16131), frame(month, day_icon), frame(name, flag)]
 
 def short(team):
