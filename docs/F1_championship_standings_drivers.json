@@ -1,0 +1,29 @@
+{
+  "frames": [
+    {
+      "text": "Championship standings",
+      "icon": 16131,
+      "index": 0
+    },
+    {
+      "text": "ANT",
+      "icon": 44667,
+      "index": 1
+    },
+    {
+      "text": "VER",
+      "icon": 44668,
+      "index": 2
+    },
+    {
+      "text": "RUS",
+      "icon": 44669,
+      "index": 3
+    },
+    {
+      "text": "4. NOR  5. HAM  6. LEC  7. PIA  8. HAD  9. LAW  10. GAS  11. LIN  12. COL  13. BEA  14. BOR  15. HUL  16. SAI  17. OCO  18. ALO  19. ALB  20. TSU  21. HIR  22. STR  23. BOT  24. PER  25. CAM",
+      "icon": null,
+      "index": 4
+    }
+  ]
+}
